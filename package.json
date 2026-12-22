@@ -1,0 +1,16 @@
+{
+  "name": "pr-progress-agent",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "today": "tsx src/cli.ts",
+    "chat": "tsx src/server.ts",
+    "demo": "npm run dev --prefix demo",
+    "test": "tsx --test test/*.test.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.0",
+    "tsx": "^4.20.6",
+    "typescript": "^5.9.3"
+  }
+}
