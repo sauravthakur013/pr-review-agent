@@ -59,6 +59,8 @@ npm run chat
 npm test
 ```
 
+`npm test` runs the date, report, GitHub fixture, and chat-loop checks. The chat-loop tests use fake Gemini replies and the real TypeScript tools. They cover the chosen tool, the tool count, a refused delete, a Gemini failure, and a wrong model count corrected to the tool result.
+
 The chat is at http://127.0.0.1:8787
 
 ## Architecture
@@ -96,6 +98,7 @@ That is a solid first applied-AI project. It is not yet a strong senior or AI-en
 - The GitHub path works on a personal account and on private organization repos after a work token and SSO.
 - Raised, reviewed, and merged are separate rules, including India-time day bounds and review `submitted_at`.
 - The chat is a real tool-calling loop, not a prompt that invents numbers. A live question called `get_merged_prs` and matched the CLI count.
+- Chat-loop tests use fake Gemini replies and the real TypeScript tools.
 - The model is refused write actions. Branch counts are refused because there is no such tool.
 - Secrets stay in `.env`. The public demo is isolated sample data on GitHub Pages.
 - Token usage is shown per chat turn.
@@ -104,7 +107,6 @@ That is a solid first applied-AI project. It is not yet a strong senior or AI-en
 
 - Only GitHub is implemented. Bitbucket and Azure were planned, then skipped.
 - The public chat is scripted. A recruiter cannot try live Gemini without cloning and adding their own key.
-- Chat tests only check the prompt and the verified-count line. They do not run the Gemini loop.
 - There is no evaluation set, no model comparison, and no recorded daily-usage log.
 - The local chat page is a single HTML file. The polished UI is only the sample demo.
 - GitHub search is capped, and a classic work token uses the `repo` scope, which can write even though this app only reads.
@@ -119,9 +121,8 @@ That is a solid first applied-AI project. It is not yet a strong senior or AI-en
 
 ### What would raise this to about 8 / 10
 
-1. Add fixture tests for the chat tool loop, including a refused delete and a wrong-count guard.
-2. Add about 15 fixed questions and record pass/fail.
-3. Keep a private log of real evening use for two weeks.
-4. Tighten the work token if the organizations allow a read-only option.
+1. Add about 15 fixed questions and record pass/fail.
+2. Keep a private log of real evening use for two weeks.
+3. Tighten the work token if the organizations allow a read-only option.
 
 Do not put the 6.5 score on a resume. Put the live demo link, the GitHub repo, and two honest bullets: local GitHub counts, and a tool-calling chat that cannot invent the number.

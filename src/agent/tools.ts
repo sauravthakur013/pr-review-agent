@@ -83,14 +83,19 @@ function dateParams() {
   };
 }
 
-export async function runTool(name: string, args: ToolArgs, now = new Date()): Promise<ToolResult | DailyResult> {
+export async function runTool(
+  name: string,
+  args: ToolArgs,
+  now = new Date(),
+  options: { fetchImpl?: typeof fetch } = {},
+): Promise<ToolResult | DailyResult> {
   if (name === "get_open_prs") {
-    const activity = await collectOpenAuthoredPrs();
+    const activity = await collectOpenAuthoredPrs({ fetchImpl: options.fetchImpl });
     return pack("open now", activity.pullRequests, activity.warnings);
   }
 
   const window = windowFromArgs(now, args);
-  const activity = await collectGithubActivity(window);
+  const activity = await collectGithubActivity(window, { fetchImpl: options.fetchImpl });
   const report = buildReport(activity.pullRequests, window);
 
   if (name === "get_raised_prs") return pack(window.label, report.raised, activity.warnings);
