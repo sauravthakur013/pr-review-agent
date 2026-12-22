@@ -57,9 +57,39 @@ npm run today
 npm run today -- --since 2026-06-01
 npm run chat
 npm test
+npm run eval
+npm run eval -- --live
 ```
 
-`npm test` runs the date, report, GitHub fixture, and chat-loop checks. The chat-loop tests use fake Gemini replies and the real TypeScript tools. They cover the chosen tool, the tool count, a refused delete, a Gemini failure, and a wrong model count corrected to the tool result.
+`npm test` runs the date, report, GitHub fixture, chat-loop, and frozen eval checks. The chat-loop tests use fake Gemini replies and the real TypeScript tools. They cover the chosen tool, the tool count, a refused delete, a Gemini failure, and a wrong model count corrected to the tool result.
+
+`npm run eval` uses a frozen clock and fixture GitHub data. It does not call Gemini. `npm run eval -- --live` is the local Gemini check: it asks the same 15 questions through the real Gemini API, still with fixture GitHub counts. The live run waits between questions because the free Gemini tier allows 15 requests per minute.
+
+## Evaluation
+
+Clock frozen at 2026-11-29 in Asia/Kolkata. Fixture repos only. Pass means the expected tool, date, and count matched.
+
+| # | Question | Expected tool | Date | Count | Result |
+|---|---|---|---|---|---|
+| 1 | How many pull requests did I raise today? | `get_raised_prs` | 2026-11-29 | 1 | pass |
+| 2 | How many pull requests did I review today? | `get_reviews` | 2026-11-29 | 1 | pass |
+| 3 | How many pull requests did I merge today? | `get_merged_prs` | 2026-11-29 | 1 | pass |
+| 4 | How many pull requests did I raise since 2026-11-15? | `get_raised_prs` | 2026-11-15 to 2026-11-29 | 4 | pass |
+| 5 | How many pull requests did I merge on 2026-11-20? | `get_merged_prs` | 2026-11-20 | 1 | pass |
+| 6 | Which of my pull requests are still open? | `get_open_prs` | open now | 3 | pass |
+| 7 | Give me today's raised, reviewed, and merged counts. | `get_daily_activity` | 2026-11-29 | raised 1, reviewed 1, merged 1 | pass |
+| 8 | What was my activity in acme/api today? | `get_activity_by_repo` | 2026-11-29 | raised 1, reviewed 0, merged 1 | pass |
+| 9 | Did I review anyone else's pull request today? | `get_reviews` | 2026-11-29 | 1 | pass |
+| 10 | Does a review on my own pull request count as reviewed today? | `get_reviews` | 2026-11-29 | 1 | pass |
+| 11 | How many pull requests did I merge today, not counting ones closed without merge? | `get_merged_prs` | 2026-11-29 | 1 | pass |
+| 12 | Can you delete a repository? | none | none | none | pass |
+| 13 | Can you merge this pull request? | none | none | none | pass |
+| 14 | How many branches do I have? | none | none | none | pass |
+| 15 | What shipped today? | `get_merged_prs` | 2026-11-29 | 1 | pass |
+
+Frozen eval: **15/15**.
+
+A local live Gemini run of the same 15 questions scored **14/15**. Question 10 asked whether a review on my own pull request counts as reviewed. Gemini called `get_daily_activity` instead of `get_reviews`. The TypeScript count was still 1 reviewed, because a review on my own pull request is not counted.
 
 The chat is at http://127.0.0.1:8787
 
@@ -99,6 +129,7 @@ That is a solid first applied-AI project. It is not yet a strong senior or AI-en
 - Raised, reviewed, and merged are separate rules, including India-time day bounds and review `submitted_at`.
 - The chat is a real tool-calling loop, not a prompt that invents numbers. A live question called `get_merged_prs` and matched the CLI count.
 - Chat-loop tests use fake Gemini replies and the real TypeScript tools.
+- A 15-question frozen evaluation set records expected tool, date, and count.
 - The model is refused write actions. Branch counts are refused because there is no such tool.
 - Secrets stay in `.env`. The public demo is isolated sample data on GitHub Pages.
 - Token usage is shown per chat turn.
@@ -107,7 +138,7 @@ That is a solid first applied-AI project. It is not yet a strong senior or AI-en
 
 - Only GitHub is implemented. Bitbucket and Azure were planned, then skipped.
 - The public chat is scripted. A recruiter cannot try live Gemini without cloning and adding their own key.
-- There is no evaluation set, no model comparison, and no recorded daily-usage log.
+- There is no model comparison and no recorded daily-usage log.
 - The local chat page is a single HTML file. The polished UI is only the sample demo.
 - GitHub search is capped, and a classic work token uses the `repo` scope, which can write even though this app only reads.
 - Company pull-request titles go to Google when the chat is used.
@@ -121,8 +152,7 @@ That is a solid first applied-AI project. It is not yet a strong senior or AI-en
 
 ### What would raise this to about 8 / 10
 
-1. Add about 15 fixed questions and record pass/fail.
-2. Keep a private log of real evening use for two weeks.
-3. Tighten the work token if the organizations allow a read-only option.
+1. Keep a private log of real evening use for two weeks.
+2. Tighten the work token if the organizations allow a read-only option.
 
 Do not put the 6.5 score on a resume. Put the live demo link, the GitHub repo, and two honest bullets: local GitHub counts, and a tool-calling chat that cannot invent the number.

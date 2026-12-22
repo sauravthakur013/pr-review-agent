@@ -6,6 +6,7 @@
     "today": "tsx src/cli.ts",
     "chat": "tsx src/server.ts",
     "demo": "npm run dev --prefix demo",
+    "eval": "tsx eval/run.ts",
     "test": "tsx --test test/*.test.ts"
   },
   "devDependencies": {
