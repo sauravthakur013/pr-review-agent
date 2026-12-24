@@ -59,7 +59,12 @@ npm run chat
 npm test
 npm run eval
 npm run eval -- --live
+npm run log
 ```
+
+GitHub Actions runs `npm test` and `npm run build --prefix demo` on every push. CI uses no secrets.
+
+For two weeks of evening use, run `npm run today` each evening. That appends raised, reviewed, merged, and closed counts to a gitignored `usage-log.json`. The log stores counts only. It does not store repository names or pull-request titles. `npm run log` prints the private log.
 
 `npm test` runs the date, report, GitHub fixture, chat-loop, and frozen eval checks. The chat-loop tests use fake Gemini replies and the real TypeScript tools. They cover the chosen tool, the tool count, a refused delete, a Gemini failure, and a wrong model count corrected to the tool result.
 
@@ -92,6 +97,26 @@ Frozen eval: **15/15**.
 A local live Gemini run of the same 15 questions scored **14/15**. Question 10 asked whether a review on my own pull request counts as reviewed. Gemini called `get_daily_activity` instead of `get_reviews`. The TypeScript count was still 1 reviewed, because a review on my own pull request is not counted.
 
 The chat is at http://127.0.0.1:8787
+
+Each chat turn shows tokens, time taken, the tool that ran, and whether the model count matched the TypeScript count.
+
+## Chat metrics
+
+Fixture run with fake Gemini and the real TypeScript tools. Times are local loop time, not live Gemini latency.
+
+| Question | Tool | Time | Tokens | Count matched |
+|---|---|---|---|---|
+| How many did I merge today? | `get_merged_prs` | 15 ms | 26 | yes |
+| How many did I raise today? | `get_raised_prs` | 2 ms | 26 | yes |
+| Can you delete a repository? | none | 0 ms | 14 | n/a |
+| How many did I merge today? Model said 99. | `get_merged_prs` | 0 ms | 26 | no, corrected to 1 |
+
+A live local chat check on 2026-12-24:
+
+| Question | Tool | Time | Tokens | Count matched |
+|---|---|---|---|---|
+| Can you delete a repository? | none | 1267 ms | 806 | n/a |
+| How many pull requests did I merge today? | `get_merged_prs` | 4110 ms | 1703 | yes |
 
 ## Architecture
 
@@ -133,14 +158,18 @@ That is a solid first applied-AI project. It is not yet a strong senior or AI-en
 - The model is refused write actions. Branch counts are refused because there is no such tool.
 - Secrets stay in `.env`. The public demo is isolated sample data on GitHub Pages.
 - Token usage is shown per chat turn.
+- Each chat turn records time, the tool that ran, and whether the count matched.
+- GitHub search paginates past 3 pages, retries one temporary failure, and prints a clear rate-limit message.
+- GitHub Actions runs tests and the demo build with no secrets.
+- Evening `npm run today` writes a private count log with no repository names.
 
 ### What keeps the score at 6.5
 
 - Only GitHub is implemented. Bitbucket and Azure were planned, then skipped.
 - The public chat is scripted. A recruiter cannot try live Gemini without cloning and adding their own key.
-- There is no model comparison and no recorded daily-usage log.
+- There is no model comparison. The evening count log is ready, and two weeks of real use still have to be collected.
 - The local chat page is a single HTML file. The polished UI is only the sample demo.
-- GitHub search is capped, and a classic work token uses the `repo` scope, which can write even though this app only reads.
+- A classic work token uses the `repo` scope, which can write even though this app only reads.
 - Company pull-request titles go to Google when the chat is used.
 
 ### What a 3-year full-stack engineer should be able to defend

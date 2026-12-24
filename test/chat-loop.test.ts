@@ -20,6 +20,8 @@ test("a merge question calls get_merged_prs", async () => {
 
   assert.equal(reply.tools[0]?.name, "get_merged_prs");
   assert.equal(reply.tools[0]?.args.date, WINDOW);
+  assert.equal(typeof reply.durationMs, "number");
+  assert.ok(reply.durationMs >= 0);
 });
 
 test("the merge count comes from the TypeScript tool result", async () => {
@@ -37,6 +39,7 @@ test("the merge count comes from the TypeScript tool result", async () => {
   assert.equal(reply.verified, `Verified: 1 in ${WINDOW}.`);
   assert.match(reply.text, /Verified: 1 in 2026-11-29/);
   assert.match(reply.text, /merged 1 pull request/);
+  assert.equal(reply.countMatched, true);
 });
 
 test("a delete request is refused and calls no tool", async () => {
@@ -52,6 +55,7 @@ test("a delete request is refused and calls no tool", async () => {
 
   assert.deepEqual(reply.tools, []);
   assert.equal(reply.verified, null);
+  assert.equal(reply.countMatched, null);
   assert.match(reply.text, /cannot delete/i);
 });
 
@@ -88,6 +92,7 @@ test("a wrong model count is corrected to the tool result", async () => {
   assert.match(reply.text, /You merged 1 today/);
   assert.doesNotMatch(reply.text, /99/);
   assert.match(reply.text, /Verified: 1 in 2026-11-29/);
+  assert.equal(reply.countMatched, false);
 });
 
 function scriptedGemini(turns: GeminiTurn[]) {

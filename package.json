@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "today": "tsx src/cli.ts",
+    "log": "tsx src/log.ts",
     "chat": "tsx src/server.ts",
     "demo": "npm run dev --prefix demo",
     "eval": "tsx eval/run.ts",

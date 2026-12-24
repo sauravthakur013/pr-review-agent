@@ -3,6 +3,9 @@ import { inWindow, searchPadding } from "../window.js";
 
 const API = "https://api.github.com";
 const REVIEW_CAP = 50;
+const SEARCH_PAGE_SIZE = 50;
+const SEARCH_MAX_RESULTS = 1000;
+const RETRY_DELAY_MS = 250;
 
 type SearchItem = {
   number: number;
@@ -110,7 +113,7 @@ function githubHeaders(token: string): HeadersInit {
 }
 
 async function fetchLogin(fetchImpl: typeof fetch, headers: HeadersInit): Promise<string> {
-  const response = await fetchImpl(`${API}/user`, { headers, signal: AbortSignal.timeout(20000) });
+  const response = await githubFetch(fetchImpl, `${API}/user`, { headers, signal: AbortSignal.timeout(20000) });
   await assertOk(response, "GitHub user lookup");
   const body = (await response.json()) as { login?: string };
   if (!body.login) throw new Error("GitHub did not return a login for this token");
@@ -119,24 +122,25 @@ async function fetchLogin(fetchImpl: typeof fetch, headers: HeadersInit): Promis
 
 async function searchIssues(fetchImpl: typeof fetch, headers: HeadersInit, query: string): Promise<SearchItem[]> {
   const items: SearchItem[] = [];
-  for (let page = 1; page <= 3; page += 1) {
+  for (let page = 1; items.length < SEARCH_MAX_RESULTS; page += 1) {
     const url = new URL(`${API}/search/issues`);
     url.searchParams.set("q", query);
-    url.searchParams.set("per_page", "50");
+    url.searchParams.set("per_page", String(SEARCH_PAGE_SIZE));
     url.searchParams.set("page", String(page));
-    const response = await fetchImpl(url, { headers, signal: AbortSignal.timeout(20000) });
+    const response = await githubFetch(fetchImpl, url, { headers, signal: AbortSignal.timeout(20000) });
     await assertOk(response, "GitHub search");
     const body = (await response.json()) as { items?: SearchItem[]; total_count?: number };
     const pageItems = body.items ?? [];
     items.push(...pageItems);
-    if (pageItems.length < 50 || items.length >= (body.total_count ?? 0)) break;
+    if (pageItems.length < SEARCH_PAGE_SIZE || items.length >= (body.total_count ?? 0)) break;
+    if (page * SEARCH_PAGE_SIZE >= SEARCH_MAX_RESULTS) break;
   }
-  return items;
+  return items.slice(0, SEARCH_MAX_RESULTS);
 }
 
 async function fetchPull(fetchImpl: typeof fetch, headers: HeadersInit, item: SearchItem): Promise<PullDetails> {
   const { owner, repo } = repoParts(item.repository_url);
-  const response = await fetchImpl(`${API}/repos/${owner}/${repo}/pulls/${item.number}`, {
+  const response = await githubFetch(fetchImpl, `${API}/repos/${owner}/${repo}/pulls/${item.number}`, {
     headers,
     signal: AbortSignal.timeout(20000),
   });
@@ -152,7 +156,7 @@ async function myReviewTime(
   window: Window,
 ): Promise<string | null> {
   const { owner, repo } = repoParts(item.repository_url);
-  const response = await fetchImpl(`${API}/repos/${owner}/${repo}/pulls/${item.number}/reviews?per_page=100`, {
+  const response = await githubFetch(fetchImpl, `${API}/repos/${owner}/${repo}/pulls/${item.number}/reviews?per_page=100`, {
     headers,
     signal: AbortSignal.timeout(20000),
   });
@@ -197,13 +201,44 @@ function repoParts(repositoryUrl: string): { owner: string; repo: string } {
   return { owner, repo };
 }
 
+async function githubFetch(fetchImpl: typeof fetch, input: string | URL, init: RequestInit): Promise<Response> {
+  try {
+    const first = await fetchImpl(input, init);
+    if (!isTemporaryFailure(first)) return first;
+  } catch (error) {
+    if (!isTemporaryError(error)) throw error;
+  }
+  await sleep(RETRY_DELAY_MS);
+  try {
+    return await fetchImpl(input, init);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "GitHub request failed";
+    throw new Error(`GitHub request failed after one retry. ${message}`);
+  }
+}
+
+function isTemporaryFailure(response: Response): boolean {
+  return response.status === 403 || response.status === 408 || response.status === 429 || response.status >= 500;
+}
+
+function isTemporaryError(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  return error.name === "TimeoutError" || error.name === "AbortError" || /network|fetch|ECONNRESET|ETIMEDOUT/i.test(error.message);
+}
+
 async function assertOk(response: Response, action: string): Promise<void> {
   if (response.ok) return;
   if (response.status === 401) {
     throw new Error(`${action} was rejected. The token is missing, expired, or not authorized for this organization.`);
   }
   if (response.status === 403 || response.status === 429) {
-    throw new Error(`${action} hit a GitHub rate limit. Wait a few minutes and run the command again.`);
+    throw new Error(
+      `${action} hit a GitHub rate limit. Wait a few minutes and run the command again. GitHub allows a limited number of search requests per minute.`,
+    );
   }
   throw new Error(`${action} failed with HTTP ${response.status}.`);
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }

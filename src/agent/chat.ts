@@ -15,6 +15,8 @@ export type ChatReply = {
   tools: { name: string; args: Record<string, unknown> }[];
   usage: Usage;
   verified: string | null;
+  durationMs: number;
+  countMatched: boolean | null;
 };
 
 export type ChatDeps = {
@@ -30,6 +32,7 @@ export type ChatDeps = {
 };
 
 export async function answerChat(message: string, history: ChatMessage[], deps: ChatDeps = {}): Promise<ChatReply> {
+  const started = Date.now();
   const generateTurn = deps.generateTurn ?? generateGeminiTurn;
   const apiKey = process.env.GEMINI_API_KEY?.trim() ?? "";
   if (!deps.generateTurn && !apiKey) throw new Error("GEMINI_API_KEY is missing from .env");
@@ -62,12 +65,7 @@ export async function answerChat(message: string, history: ChatMessage[], deps: 
 
     if (turn.calls.length === 0) {
       const text = turn.text || "I could not produce an answer.";
-      return {
-        text: finishReply(text, verified, lastResult),
-        tools,
-        usage,
-        verified,
-      };
+      return reply(finishReply(text, verified, lastResult), tools, usage, verified, started, text, lastResult);
     }
 
     contents.push(turn.content);
@@ -110,12 +108,39 @@ export async function answerChat(message: string, history: ChatMessage[], deps: 
     contents.push({ role: "user", parts: responses });
   }
 
-  return {
-    text: finishReply("I stopped after the tool limit.", verified, lastResult),
+  return reply(
+    finishReply("I stopped after the tool limit.", verified, lastResult),
     tools,
     usage,
     verified,
+    started,
+    "I stopped after the tool limit.",
+    lastResult,
+  );
+}
+
+function reply(
+  text: string,
+  tools: ChatReply["tools"],
+  usage: Usage,
+  verified: string | null,
+  started: number,
+  modelText: string,
+  result: ToolResult | DailyResult | null,
+): ChatReply {
+  return {
+    text,
+    tools,
+    usage,
+    verified,
+    durationMs: Date.now() - started,
+    countMatched: countMatched(modelText, result),
   };
+}
+
+export function countMatched(modelText: string, result: ToolResult | DailyResult | null): boolean | null {
+  if (!result) return null;
+  return correctModelCount(modelText, result) === modelText;
 }
 
 export function correctModelCount(text: string, result: ToolResult | DailyResult | null): string {

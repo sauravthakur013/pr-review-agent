@@ -5,3 +5,4 @@ dist
 demo/dist
 *.log
 AGENTS.md
+usage-log.json

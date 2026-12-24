@@ -72,7 +72,10 @@
           history.push({ role: "user", text });
           history.push({ role: "assistant", text: body.text });
           const tools = (body.tools || []).map((tool) => tool.name).join(", ") || "none";
-          add("assistant", body.text, `Tools: ${tools}. Tokens this turn: ${body.usage.total} (prompt ${body.usage.prompt}, reply ${body.usage.completion}).`);
+          const matched = body.countMatched === null || body.countMatched === undefined
+            ? "n/a"
+            : body.countMatched ? "yes" : "no, corrected to the tool count";
+          add("assistant", body.text, `Tools: ${tools}. Time: ${body.durationMs} ms. Count matched: ${matched}. Tokens this turn: ${body.usage.total} (prompt ${body.usage.prompt}, reply ${body.usage.completion}).`);
         } catch (error) {
           add("assistant", error.message || "Chat failed");
         } finally {

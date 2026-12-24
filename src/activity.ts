@@ -42,6 +42,9 @@ export async function collectGithubActivity(window: Window, options: ActivityOpt
       warnings.push(`${account.source}: ${message}`);
     }
   }
+  if (logins.length === 0 && warnings.length > 0) {
+    throw new Error(warnings.join(" "));
+  }
   return { pullRequests, warnings, logins };
 }
 
@@ -66,6 +69,9 @@ export async function collectOpenAuthoredPrs(options: ActivityOptions = {}): Pro
       const message = error instanceof Error ? error.message : "Unknown GitHub error";
       warnings.push(`${account.source}: ${message}`);
     }
+  }
+  if (logins.length === 0 && warnings.length > 0) {
+    throw new Error(warnings.join(" "));
   }
   return { pullRequests, warnings, logins };
 }

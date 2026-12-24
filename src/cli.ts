@@ -1,7 +1,8 @@
 import { collectGithubActivity } from "./activity.js";
 import { loadEnv } from "./env.js";
 import { buildReport, formatReport } from "./report.js";
-import { windowFor } from "./window.js";
+import { appendUsageDay } from "./usageLog.js";
+import { calendarDay, windowFor } from "./window.js";
 
 loadEnv();
 
@@ -11,7 +12,18 @@ const window = windowFor(new Date(), since);
 try {
   const activity = await collectGithubActivity(window);
   for (const login of activity.logins) console.error(`Read GitHub as ${login}`);
-  console.log(formatReport(buildReport(activity.pullRequests, window), window.label));
+  const report = buildReport(activity.pullRequests, window);
+  console.log(formatReport(report, window.label));
+  if (!since) {
+    appendUsageDay({
+      date: calendarDay(new Date()),
+      raised: report.raised.length,
+      reviewed: report.reviewed.length,
+      merged: report.merged.length,
+      closed: report.closed.length,
+    });
+    console.error("Saved private count log for today. No repository names.");
+  }
   if (activity.warnings.length > 0) {
     console.log("");
     for (const warning of activity.warnings) console.log(`Note: ${warning}`);
